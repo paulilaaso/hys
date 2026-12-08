@@ -213,3 +213,8 @@ To remove or edit a feed:
 ## License
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
+
+C headers use the pinned official `translate_c` package. The small Expat
+build wrapper in `vendor/libexpat` mirrors the local libexpat fork's Zig 0.17
+compatibility patch; its upstream C source pin is unchanged. Once that patch
+is published, the path dependency can be replaced with its commit and hash.

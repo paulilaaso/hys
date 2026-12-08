@@ -10,6 +10,10 @@
             .url = "git+https://codeberg.org/FObersteiner/zdt.git#ef21e970c3fead80b4a43051f8e7ab5327efa4b1",
             .hash = "zdt-0.9.4-xr0_vHvnEQBa2kexZk6j3CrdybDFd0BHa7DdL7hgDqfD",
         },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=zig-0.17.x#cfac21f3199b2b02ce3fd7db652aa456421fe4ab",
+            .hash = "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
+        },
     },
     .paths = .{""},
     .fingerprint = 0xc96e70cf2bd0cc3b,

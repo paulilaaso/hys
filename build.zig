@@ -1,4 +1,5 @@
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -13,16 +14,16 @@ pub fn build(b: *std.Build) void {
     const zdt_dep = b.dependency("zdt", .{});
     const zdt_mod = zdt_dep.module("zdt");
 
-    // Setup C translation (replaces deprecated @cImport)
-    const translate_c = b.addTranslateC(.{
-        .root_source_file = b.path("src/c.h"),
+    // Translate C headers using the separately versioned ZSF translator.
+    const translate_c = Translator.init(b.dependency("translate_c", .{}), .{
+        .c_source_file = b.path("src/c.h"),
         .target = target,
         .optimize = optimize,
     });
     if (curl_include_path) |path| {
         translate_c.addIncludePath(.{ .cwd_relative = path });
     }
-    const c_mod = translate_c.createModule();
+    const c_mod = translate_c.mod;
 
     // Create shared modules (used by tests and benchmarks)
     const types_mod = b.createModule(.{
