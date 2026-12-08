@@ -181,7 +181,7 @@ pub const Formatter = struct {
     fn writef(self: *Formatter, comptime fmt: []const u8, args: anytype) void {
         if (self.pager_stdin) |stdin| {
             // Streaming mode: format and write directly to pager
-            const formatted = std.fmt.allocPrint(self.allocator, fmt, args) catch {
+            const formatted = self.allocator.print(fmt, args) catch {
                 std.debug.print(fmt, args);
                 return;
             };
@@ -191,7 +191,7 @@ pub const Formatter = struct {
                 if (err != error.BrokenPipe) {
                     if (self.writer) |w| {
                         {
-                            const formatted_writer = std.fmt.allocPrint(self.allocator, fmt, args) catch {
+                            const formatted_writer = self.allocator.print(fmt, args) catch {
                                 std.debug.print(fmt, args);
                                 return;
                             };
@@ -211,7 +211,7 @@ pub const Formatter = struct {
                 // Fallback to debug print if buffer write fails
                 if (self.writer) |w| {
                     {
-                        const formatted_writer = std.fmt.allocPrint(self.allocator, fmt, args) catch {
+                        const formatted_writer = self.allocator.print(fmt, args) catch {
                             std.debug.print(fmt, args);
                             return;
                         };
@@ -227,7 +227,7 @@ pub const Formatter = struct {
         } else if (self.writer) |w| {
             // Use the stored writer interface
             {
-                const formatted_writer = std.fmt.allocPrint(self.allocator, fmt, args) catch {
+                const formatted_writer = self.allocator.print(fmt, args) catch {
                     std.debug.print(fmt, args);
                     return;
                 };
@@ -407,7 +407,7 @@ pub const Formatter = struct {
             temp_alloc.dupe(u8, title_str) catch return;
 
         // Calculate proper indentation for wrapped title lines
-        const index_str = std.fmt.allocPrint(temp_alloc, "{d}", .{index}) catch return;
+        const index_str = temp_alloc.print("{d}", .{index}) catch return;
 
         // Single digit (1-9): use 2 spaces, double digit (10+): use 1 space
         const leading_spaces: usize = if (index < 10) 2 else 1;
@@ -417,9 +417,9 @@ pub const Formatter = struct {
 
         // Format the index prefix (with color codes)
         const index_prefix = if (index < 10)
-            std.fmt.allocPrint(temp_alloc, "  {s}{d}. ", .{ config.COLORS.BOLD, index }) catch return
+            temp_alloc.print("  {s}{d}. ", .{ config.COLORS.BOLD, index }) catch return
         else
-            std.fmt.allocPrint(temp_alloc, " {s}{d}. ", .{ config.COLORS.BOLD, index }) catch return;
+            temp_alloc.print(" {s}{d}. ", .{ config.COLORS.BOLD, index }) catch return;
 
         const term_width = self.getTermWidth();
         self.writeOutput(config.COLORS.BOLD);
@@ -815,19 +815,19 @@ pub const Formatter = struct {
             return alloc.dupe(u8, "just now");
         } else if (diff < 3600) {
             const mins = @divFloor(diff, 60);
-            return std.fmt.allocPrint(alloc, "{d}m ago", .{mins});
+            return alloc.print("{d}m ago", .{mins});
         } else if (diff < 86400) {
             const hours = @divFloor(diff, 3600);
-            return std.fmt.allocPrint(alloc, "{d}h ago", .{hours});
+            return alloc.print("{d}h ago", .{hours});
         } else if (diff < 604800) { // 7 days
             const days = @divFloor(diff, 86400);
-            return std.fmt.allocPrint(alloc, "{d}d ago", .{days});
+            return alloc.print("{d}d ago", .{days});
         } else {
             // Older than a week, return formatted date (YYYY-MM-DD)
             const epoch_seconds = std.time.epoch.EpochSeconds{ .secs = @as(u64, @intCast(timestamp)) };
             const year_day = epoch_seconds.getEpochDay().calculateYearDay();
             const month_day = year_day.calculateMonthDay();
-            return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ year_day.year, month_day.month.numeric(), month_day.day_index + 1 });
+            return alloc.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ year_day.year, month_day.month.numeric(), month_day.day_index + 1 });
         }
     }
 
@@ -838,7 +838,7 @@ pub const Formatter = struct {
         } else if (days_ago == 1) {
             return alloc.dupe(u8, "1 day ago");
         } else {
-            return std.fmt.allocPrint(alloc, "{d} days ago", .{days_ago});
+            return alloc.print("{d} days ago", .{days_ago});
         }
     }
 
@@ -860,7 +860,7 @@ pub const Formatter = struct {
             return alloc.dupe(u8, "1 day ago");
         } else if (diff < 604800) { // 7 days
             const days = @divFloor(diff, 86400);
-            return std.fmt.allocPrint(alloc, "{d} days ago", .{days});
+            return alloc.print("{d} days ago", .{days});
         } else {
             // Older than a week, return formatted date using date_format
             const epoch_seconds = std.time.epoch.EpochSeconds{ .secs = @as(u64, @intCast(timestamp)) };

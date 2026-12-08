@@ -817,14 +817,14 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
             }
 
             if (!config_manager.groupExists(g_name) and !std.mem.eql(u8, g_name, "main")) {
-                const msg = try std.fmt.allocPrint(allocator, "Group '{s}' does not exist. Use --sub to create it.", .{g_name});
+                const msg = try allocator.print("Group '{s}' does not exist. Use --sub to create it.", .{g_name});
                 defer allocator.free(msg);
                 display_manager.printWarning(msg);
                 continue;
             }
 
             var feeds = config_manager.getEnabledFeedsFromGroup(arena_allocator, g_name) catch |err| {
-                const msg = try std.fmt.allocPrint(allocator, "Failed to get feeds from group '{s}'", .{g_name});
+                const msg = try allocator.print("Failed to get feeds from group '{s}'", .{g_name});
                 defer allocator.free(msg);
                 display_manager.printError(msg);
                 std.debug.print("Error details: {}\n", .{err});
@@ -834,7 +834,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
 
             if (feeds.items.len == 0) {
                 if (group_names.len == 1) {
-                    const msg = try std.fmt.allocPrint(allocator, "No feeds in group '{s}'. Use --sub to add feeds.", .{g_name});
+                    const msg = try allocator.print("No feeds in group '{s}'. Use --sub to add feeds.", .{g_name});
                     defer allocator.free(msg);
                     display_manager.printError(msg);
                     return;
@@ -991,7 +991,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
                 feeds_to_read,
                 feed_group_names.items,
             ) catch |err| {
-                const msg = try std.fmt.allocPrint(allocator, "Failed to save updated configuration for group '{s}': {}", .{ g_name, err });
+                const msg = try allocator.print("Failed to save updated configuration for group '{s}': {}", .{ g_name, err });
                 defer allocator.free(msg);
                 display_manager.printError(msg);
             };
@@ -1039,7 +1039,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
 
             if (should_save) {
                 group_limiter.saveDay(group_items.items) catch {
-                    const msg = try std.fmt.allocPrint(allocator, "Failed to save history for group '{s}'", .{g_name});
+                    const msg = try allocator.print("Failed to save history for group '{s}'", .{g_name});
                     defer allocator.free(msg);
                     display_manager.printError(msg);
                 };
@@ -1073,7 +1073,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
             defer error_msg.deinit();
 
             try error_msg.appendSlice("RSS feeds read with ");
-            const count_str = try std.fmt.allocPrint(allocator, "{d}", .{failed_feeds.items.len});
+            const count_str = try allocator.print("{d}", .{failed_feeds.items.len});
             defer allocator.free(count_str);
             try error_msg.appendSlice(count_str);
             try error_msg.appendSlice(" failure(s): ");
@@ -1093,7 +1093,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
             defer error_msg.deinit();
 
             try error_msg.appendSlice("RSS feeds read with ");
-            const count_str = try std.fmt.allocPrint(allocator, "{d}", .{failed_feeds.items.len});
+            const count_str = try allocator.print("{d}", .{failed_feeds.items.len});
             defer allocator.free(count_str);
             try error_msg.appendSlice(count_str);
             try error_msg.appendSlice(" failure(s): ");
@@ -1153,7 +1153,7 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
                 defer error_msg.deinit();
 
                 try error_msg.appendSlice("RSS feeds read with ");
-                const count_str = try std.fmt.allocPrint(allocator, "{d}", .{failed_feeds.items.len});
+                const count_str = try allocator.print("{d}", .{failed_feeds.items.len});
                 defer allocator.free(count_str);
                 try error_msg.appendSlice(count_str);
                 try error_msg.appendSlice(" failure(s): ");

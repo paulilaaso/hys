@@ -57,7 +57,7 @@ pub const DailyLimiter = struct {
             file_list.deinit();
         }
 
-        const group_prefix = try std.fmt.allocPrint(self.allocator, "{s}_", .{self.group_name});
+        const group_prefix = try self.allocator.print("{s}_", .{self.group_name});
         defer self.allocator.free(group_prefix);
 
         var iterator = history_dir.iterate();
@@ -298,7 +298,7 @@ pub const DailyLimiter = struct {
         };
         defer history_dir.close(self.io);
 
-        const group_prefix = try std.fmt.allocPrint(self.allocator, "{s}_", .{self.group_name});
+        const group_prefix = try self.allocator.print("{s}_", .{self.group_name});
         defer self.allocator.free(group_prefix);
 
         var latest_filename: ?[]u8 = null;
@@ -432,7 +432,7 @@ pub const DailyLimiter = struct {
             file_list.deinit();
         }
 
-        const group_prefix = try std.fmt.allocPrint(self.allocator, "{s}_", .{self.group_name});
+        const group_prefix = try self.allocator.print("{s}_", .{self.group_name});
         defer self.allocator.free(group_prefix);
 
         var iterator = history_dir.iterate();

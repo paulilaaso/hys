@@ -35,7 +35,7 @@ pub const FeedGroupManager = struct {
     /// Load a complete feed group with metadata into the given arena allocator.
     /// All strings in the returned FeedGroup are allocated via arena_allocator.
     pub fn loadGroupWithMetadata(self: FeedGroupManager, arena_allocator: std.mem.Allocator, group_name: []const u8) !types.FeedGroup {
-        const filename = try std.fmt.allocPrint(self.allocator, "{s}.json", .{group_name});
+        const filename = try self.allocator.print("{s}.json", .{group_name});
         defer self.allocator.free(filename);
 
         const file_path = try std.Io.Dir.path.join(self.allocator, &.{ self.feeds_dir, filename });
@@ -79,7 +79,7 @@ pub const FeedGroupManager = struct {
 
     /// Save a complete feed group with metadata
     pub fn saveGroupWithMetadata(self: FeedGroupManager, group: types.FeedGroup) !void {
-        const filename = try std.fmt.allocPrint(self.allocator, "{s}.json", .{group.name});
+        const filename = try self.allocator.print("{s}.json", .{group.name});
         defer self.allocator.free(filename);
 
         const file_path = try std.Io.Dir.path.join(self.allocator, &.{ self.feeds_dir, filename });
@@ -151,7 +151,7 @@ pub const FeedGroupManager = struct {
 
     /// Check if a group exists
     pub fn groupExists(self: FeedGroupManager, group_name: []const u8) bool {
-        const filename = std.fmt.allocPrint(self.allocator, "{s}.json", .{group_name}) catch return false;
+        const filename = self.allocator.print("{s}.json", .{group_name}) catch return false;
         defer self.allocator.free(filename);
 
         const file_path = std.Io.Dir.path.join(self.allocator, &.{ self.feeds_dir, filename }) catch return false;

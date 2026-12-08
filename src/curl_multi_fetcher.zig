@@ -287,7 +287,7 @@ pub fn fetchMultipleWithCallback(
         var headers: ?*curl.curl_slist = null;
 
         if (feed.etag) |etag| {
-            const header_str = std.fmt.allocPrint(allocator, "If-None-Match: {s}", .{etag}) catch {
+            const header_str = allocator.print("If-None-Match: {s}", .{etag}) catch {
                 contexts[i].curl_error = true;
                 continue;
             };
@@ -301,7 +301,7 @@ pub fn fetchMultipleWithCallback(
         }
 
         if (feed.lastModified) |lastMod| {
-            const header_str = std.fmt.allocPrint(allocator, "If-Modified-Since: {s}", .{lastMod}) catch {
+            const header_str = allocator.print("If-Modified-Since: {s}", .{lastMod}) catch {
                 contexts[i].curl_error = true;
                 continue;
             };

@@ -34,7 +34,7 @@ const TestLimiter = struct {
     pub fn saveToFile(self: TestLimiter, filename: []const u8, items: []const types.RssItem) !void {
         const filepath = try std.Io.Dir.path.join(self.allocator, &.{ self.state_dir, filename });
         defer self.allocator.free(filepath);
-        const json = try std.fmt.allocPrint(self.allocator, "{f}", .{std.json.fmt(types.LastRunState{
+        const json = try self.allocator.print("{f}", .{std.json.fmt(types.LastRunState{
             .timestamp = std.Io.Timestamp.now(self.io, .real).toSeconds(), .items = items,
         }, .{ .whitespace = .indent_2 })});
         defer self.allocator.free(json);

@@ -345,7 +345,7 @@ pub const FeedProcessor = struct {
                     display_manager.printError(display_msg);
                 }
 
-                const error_with_reason = try std.fmt.allocPrint(self.allocator, "{s} ({s})", .{fallback_name, error_msg});
+                const error_with_reason = try self.allocator.print("{s} ({s})", .{fallback_name, error_msg});
                 try failed_feeds.append(error_with_reason);
                 continue;
             }
