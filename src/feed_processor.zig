@@ -419,6 +419,10 @@ pub const FeedProcessor = struct {
                 try new_items.append(item_copy);
             }
 
+            // Keep borrowed item slices stable during display and collection.
+            new_items.lockPointers();
+            defer new_items.unlockPointers();
+
             // If NOT paging, print as we go
             if (display_manager.output_buffer == null) {
                 display_manager.printFeedHeader(display_name);

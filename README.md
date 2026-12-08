@@ -214,6 +214,11 @@ To remove or edit a feed:
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
+### Zig 0.17 development checks
+
+Run `zig build test` and `zig build -Doptimize=ReleaseSafe` to exercise
+Zig's SafeAllocator (provided by `std.process.Init` in safety-enabled builds).
+
 C headers use the pinned official `translate_c` package. The small Expat
 build wrapper in `vendor/libexpat` mirrors the local libexpat fork's Zig 0.17
 compatibility patch; its upstream C source pin is unchanged. Once that patch

@@ -93,6 +93,7 @@ pub fn main(init: std.process.Init) !void {
 
     defer stdout_state.flush() catch {};
 
+    // Zig 0.17 uses SafeAllocator here in Debug and ReleaseSafe builds.
     const allocator = init.gpa;
 
     const args = try init.minimal.args.toSlice(init.arena.allocator());
