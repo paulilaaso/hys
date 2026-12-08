@@ -1,11 +1,11 @@
 .{
     .name = .app,
-    .version = "0.3.1",
+    .version = "0.3.2",
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .libexpat = .{
-            .url = "git+https://github.com/paulilaaso/libexpat.git#071217ceb4732610bdd400a7e3f5f31d8c2d01cc",
-            .hash = "libexpat-2.7.1-4-y_akI0s7AAD6DtMZlDM-XBgPJHpA3_3rVAsvsdc4R6m7",
+            .url = "git+https://github.com/allyourcodebase/libexpat.git#bc1c381c6c175e2e506b6a1c3c23e01d0795fb66",
+            .hash = "libexpat-2.9.0-y_akI39BAABNZVf6gspukf37qEjDz6qKMmV15ca9YMfg",
         },
         .zdt = .{
             .url = "git+https://codeberg.org/FObersteiner/zdt.git#ef21e970c3fead80b4a43051f8e7ab5327efa4b1",

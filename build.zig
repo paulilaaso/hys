@@ -11,6 +11,8 @@ pub fn build(b: *std.Build) void {
 
     // Get the Expat and Zdt dependencies
     const expat_dep = b.dependency("libexpat", .{});
+    // Expat uses C sanitizer instrumentation in Debug and ReleaseSafe builds.
+    const expat_needs_ubsan = optimize == .debug or optimize == .safe;
     const zdt_dep = b.dependency("zdt", .{});
     const zdt_mod = zdt_dep.module("zdt");
 
@@ -141,6 +143,7 @@ pub fn build(b: *std.Build) void {
 
     // Link Expat to the executable
     exe.root_module.linkLibrary(expat_dep.artifact("expat"));
+    exe.bundle_ubsan_rt = expat_needs_ubsan;
     exe.root_module.link_libc = true;
 
     // Link libcurl for HTTP fetching (more robust than Zig's std.http.Client)
@@ -317,6 +320,7 @@ pub fn build(b: *std.Build) void {
 
     // Link libraries
     bench_exe.root_module.linkLibrary(expat_dep.artifact("expat"));
+    bench_exe.bundle_ubsan_rt = expat_needs_ubsan;
     bench_exe.root_module.link_libc = true;
     linkCurl(bench_exe, curl_include_path, curl_lib_path);
 

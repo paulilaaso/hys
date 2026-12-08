@@ -214,7 +214,7 @@ To remove or edit a feed:
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
-### Hys 0.3.1 development checks
+### Hys 0.3.2 development checks
 
 Run `zig build test` and `zig build -Doptimize=ReleaseSafe` to exercise
 Zig's SafeAllocator (provided by `std.process.Init` in safety-enabled builds).
