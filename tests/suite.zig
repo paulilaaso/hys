@@ -252,7 +252,7 @@ test "RssItem with all null fields" {
 }
 
 test "Very long feed URL" {
-    const long_url = "https://example.com/" ++ "a" ** 1000;
+    const long_url = "https://example.com/" ++ @as([1000]u8, @splat('a'));
 
     const feed = types.FeedConfig{
         .xmlUrl = long_url,

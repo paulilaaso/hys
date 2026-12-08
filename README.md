@@ -54,7 +54,7 @@ hys
 
 ### Prerequisites
 
-- **Zig 0.16.0**: For building from source. [Install instructions](https://ziglang.org/learn/getting-started/#managers)
+- **Zig 0.17.1**: For building from source. [Install instructions](https://ziglang.org/learn/getting-started/#managers)
 - **libcurl**: Robust HTTP/2 and TLS support. Install via your package manager:
   - macOS: Pre-installed (no action needed)
   - Ubuntu/Debian: `sudo apt-get install libcurl4-openssl-dev`

@@ -159,9 +159,7 @@ pub fn build(b: *std.Build) void {
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
 
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step("run", "Run the app");
     run_step.dependOn(&run_cmd.step);
@@ -327,9 +325,7 @@ pub fn build(b: *std.Build) void {
     run_bench.step.dependOn(b.getInstallStep());
 
     // Pass any args to the benchmark
-    if (b.args) |args| {
-        run_bench.addArgs(args);
-    }
+    run_bench.addPassthruArgs();
 
     const bench_step = b.step("bench", "Run offline performance benchmark");
     bench_step.dependOn(&run_bench.step);

@@ -292,7 +292,7 @@ pub fn fetchMultipleWithCallback(
                 continue;
             };
             defer allocator.free(header_str);
-            const header_z = allocator.dupeZ(u8, header_str) catch {
+            const header_z = allocator.dupeSentinel(u8, header_str, 0) catch {
                 contexts[i].curl_error = true;
                 continue;
             };
@@ -306,7 +306,7 @@ pub fn fetchMultipleWithCallback(
                 continue;
             };
             defer allocator.free(header_str);
-            const header_z = allocator.dupeZ(u8, header_str) catch {
+            const header_z = allocator.dupeSentinel(u8, header_str, 0) catch {
                 contexts[i].curl_error = true;
                 continue;
             };

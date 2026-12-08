@@ -257,10 +257,7 @@ pub const FeedGroupManager = struct {
     pub fn getEnabledFeeds(self: FeedGroupManager, arena_allocator: std.mem.Allocator, group_name: []const u8) !types.FeedList {
         const group = try self.loadGroupWithMetadata(arena_allocator, group_name);
 
-        return try types.filterEnabledFeeds(self.allocator, types.FeedList{
-            .items = group.feeds,
-            .capacity = group.feeds.len,
-        });
+        return try types.filterEnabledFeeds(self.allocator, types.FeedList.fromOwnedSlice(group.feeds));
     }
 
     /// Get a list of all available group names by scanning the feeds directory

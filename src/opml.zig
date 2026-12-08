@@ -155,7 +155,7 @@ pub const OpmlManager = struct {
             result_items[i] = feed;
         }
 
-        return .{ .items = result_items, .capacity = result_items.len };
+        return types.FeedList.fromOwnedSlice(result_items);
     }
 
     /// Import all feeds from an OPML source (file or URL) into a specific group (flattens group structure)
