@@ -4,7 +4,8 @@
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .libexpat = .{
-            .path = "vendor/libexpat",
+            .url = "git+https://github.com/paulilaaso/libexpat.git#071217ceb4732610bdd400a7e3f5f31d8c2d01cc",
+            .hash = "libexpat-2.7.1-4-y_akI0s7AAD6DtMZlDM-XBgPJHpA3_3rVAsvsdc4R6m7",
         },
         .zdt = .{
             .url = "git+https://codeberg.org/FObersteiner/zdt.git#ef21e970c3fead80b4a43051f8e7ab5327efa4b1",
