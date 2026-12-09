@@ -213,12 +213,3 @@ To remove or edit a feed:
 ## License
 
 This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
-
-### Hys 0.3.2 development checks
-
-Run `zig build test` and `zig build -Doptimize=ReleaseSafe` to exercise
-Zig's SafeAllocator (provided by `std.process.Init` in safety-enabled builds).
-
-C headers use the pinned official `translate_c` package. Expat uses the
-published Zig 0.17.1 compatibility commit from `paulilaaso/libexpat`; its
-upstream C source revision is unchanged.
