@@ -152,6 +152,11 @@ hys https://example.com/rss.xml
   - `g` or `Home`: Jump to top (`5g` jumps to line 5)
   - `G` or `End`: Jump to bottom
 
+- Articles
+  - `]` / `[`: Next / previous article
+  - `}` / `{`: Next / previous feed
+  - `o`: Open the marked article in your browser. A `➤` before an article's number marks the current one: the article you jumped to, or the first one whose title is still on screen.
+
 - Search
   - `/text`: Search forward
   - `?text`: Search backward

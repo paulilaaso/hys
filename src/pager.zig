@@ -10,6 +10,7 @@ const builtin = @import("builtin");
 const posix = std.posix;
 const c = std.c;
 const codepointWidth = @import("formatter").getCodepointDisplayWidth;
+pub const Anchor = @import("formatter").PagerAnchor;
 
 pub const supported = switch (builtin.os.tag) {
     .linux, .macos, .freebsd, .netbsd, .openbsd, .dragonfly => true,
@@ -19,8 +20,8 @@ pub const supported = switch (builtin.os.tag) {
 pub const Renderer = struct {
     ctx: *anyopaque,
     /// Render the whole document for `width` columns into `text`, appending
-    /// the byte offset of each section start to `anchors`.
-    renderFn: *const fn (ctx: *anyopaque, width: usize, text: *std.array_list.Managed(u8), anchors: *std.ArrayList(usize)) anyerror!void,
+    /// where each article and section starts to `anchors`.
+    renderFn: *const fn (ctx: *anyopaque, width: usize, text: *std.array_list.Managed(u8), anchors: *std.ArrayList(Anchor)) anyerror!void,
 };
 
 pub const Error = error{NoTerminal};
@@ -55,7 +56,7 @@ const Line = struct {
 
 const Document = struct {
     text: std.array_list.Managed(u8),
-    anchors: std.ArrayList(usize) = .empty,
+    anchors: std.ArrayList(Anchor) = .empty,
     lines: std.ArrayList(Line) = .empty,
     prefixes: std.ArrayList(u8) = .empty,
     /// The whole document without escape sequences, for searching. Rows the
@@ -162,8 +163,8 @@ const Document = struct {
             i += len;
         }
 
-        for (self.anchors.items) |offset| {
-            try self.anchor_lines.append(allocator, self.lineAt(offset));
+        for (self.anchors.items) |anchor| {
+            try self.anchor_lines.append(allocator, self.lineAt(anchor.offset));
         }
     }
 
@@ -287,6 +288,13 @@ const help_entries = [_]HelpEntry{
     .{ .keys = &.{ "g", "Home" }, .text = "Go to the top" },
     .{ .keys = &.{ "G", "End" }, .text = "Go to the bottom" },
     .{ .text = "" },
+    .{ .text = "Articles", .heading = true },
+    .{ .keys = &.{"]"}, .text = "Next article" },
+    .{ .keys = &.{"["}, .text = "Previous article" },
+    .{ .keys = &.{"}"}, .text = "Next feed" },
+    .{ .keys = &.{"{"}, .text = "Previous feed" },
+    .{ .keys = &.{"o"}, .text = "Open the marked article in your browser" },
+    .{ .text = "" },
     .{ .text = "Searching", .heading = true },
     .{ .keys = &.{"/word"}, .text = "Find the next place with this word" },
     .{ .keys = &.{"?word"}, .text = "Find the previous place with this word" },
@@ -326,6 +334,7 @@ fn drawHelpEntry(f: *std.ArrayList(u8), a: std.mem.Allocator, entry: HelpEntry) 
 
 const Pager = struct {
     allocator: std.mem.Allocator,
+    io: std.Io,
     tty: c.fd_t,
     renderer: Renderer,
     doc: Document,
@@ -346,14 +355,37 @@ const Pager = struct {
     half_window: ?usize = null,
     pending_z: bool = false,
     message: ?[]const u8 = null,
+    message_buf: [512]u8 = undefined,
+    /// The article chosen with `]` or `[`; when null, the current article
+    /// follows the top of the screen.
+    selected: ?usize = null,
+    /// First help line shown, when the help is taller than the screen.
+    help_top: usize = 0,
     frame: std.ArrayList(u8) = .empty,
 
     fn rows(self: *const Pager) usize {
         return if (self.height > 1) self.height - 1 else 1;
     }
 
+    /// How far down the view can scroll. Past the point where the last line
+    /// reaches the bottom, the view keeps going until the last article is at
+    /// the top, so scrolling alone moves the marker through every article.
     fn maxTop(self: *const Pager) usize {
-        return self.doc.lines.items.len -| self.rows();
+        const line_count = self.doc.lines.items.len;
+        const last_page = line_count -| self.rows();
+        var k = self.doc.anchors.items.len;
+        while (k > 0) {
+            k -= 1;
+            if (self.doc.anchors.items[k].kind == .article) {
+                return @max(last_page, @min(self.doc.anchor_lines.items[k], line_count -| 1));
+            }
+        }
+        return last_page;
+    }
+
+    /// Whether the last line of the document is on screen.
+    fn atEnd(self: *const Pager) bool {
+        return self.top + self.rows() >= self.doc.lines.items.len;
     }
 
     fn scrollBy(self: *Pager, delta: isize) void {
@@ -382,6 +414,7 @@ const Pager = struct {
             try self.doc.render(self.allocator, self.renderer, self.width);
             try self.findMatches();
             self.last_match = null;
+            if (self.doc.anchor_lines.items.len != old_anchor_count) self.selected = null;
             if (self.doc.anchor_lines.items.len == old_anchor_count) {
                 const bounds = self.doc.sectionBounds(pos.anchor);
                 self.top = bounds.start + @min(pos.offset * bounds.len / pos.len, bounds.len - 1);
@@ -411,14 +444,16 @@ const Pager = struct {
         try f.appendSlice(a, "\x1b[?25l");
 
         const rows_n = self.rows();
+        const marked_line: ?usize = if (self.currentArticle()) |k| self.doc.anchor_lines.items[k] else null;
         for (0..rows_n) |row| {
             try f.print(a, "\x1b[{d};1H", .{row + 1});
             if (self.mode == .help) {
-                // A blank first row keeps the help off the top edge.
-                if (row >= 1 and row - 1 < help_entries.len) try drawHelpEntry(f, a, help_entries[row - 1]);
+                // A blank first line keeps the help off the top edge.
+                const entry = self.help_top + row;
+                if (entry >= 1 and entry - 1 < help_entries.len) try drawHelpEntry(f, a, help_entries[entry - 1]);
             } else {
                 const idx = self.top + row;
-                if (idx < self.doc.lines.items.len) try self.drawLine(idx);
+                if (idx < self.doc.lines.items.len) try self.drawLine(idx, idx == marked_line);
             }
             try f.appendSlice(a, "\x1b[m\x1b[K");
         }
@@ -429,12 +464,15 @@ const Pager = struct {
                 try f.append(a, if (self.mode == .search_forward) '/' else '?');
                 try f.appendSlice(a, self.input.items);
             },
-            .help => try f.appendSlice(a, "\x1b[7mPress any key to go back\x1b[27m"),
+            .help => try f.appendSlice(a, if (self.helpMaxTop() > 0)
+                "\x1b[7mj, k to scroll; any other key to go back\x1b[27m"
+            else
+                "\x1b[7mPress any key to go back\x1b[27m"),
             .normal => if (self.message) |msg| {
                 try f.print(a, "\x1b[7m{s}\x1b[27m", .{msg});
             } else if (self.count) |n| {
                 try f.print(a, ":{d}", .{n});
-            } else if (self.top >= self.maxTop()) {
+            } else if (self.atEnd()) {
                 try f.appendSlice(a, "\x1b[7m(END)\x1b[27m");
             } else {
                 try f.append(a, ':');
@@ -444,16 +482,31 @@ const Pager = struct {
         self.write(f.items);
     }
 
-    fn drawLine(self: *Pager, idx: usize) !void {
+    fn drawLine(self: *Pager, idx: usize, marked: bool) !void {
         const a = self.allocator;
         const f = &self.frame;
         const doc = &self.doc;
         const line = doc.lines.items[idx];
-        try f.appendSlice(a, doc.prefixes.items[line.prefix_start..line.prefix_end]);
+        const prefix = doc.prefixes.items[line.prefix_start..line.prefix_end];
+        var cursor = line.start;
+
+        // Mark the current article by drawing over the space before its
+        // number, then restore the colours the row starts with.
+        var first_visible = line.start;
+        while (first_visible < line.end and doc.text.items[first_visible] == 0x1b) {
+            first_visible = escapeEnd(doc.text.items, first_visible);
+        }
+        if (marked and first_visible < line.end and doc.text.items[first_visible] == ' ') {
+            try f.appendSlice(a, "\x1b[1;36m➤\x1b[m");
+            try f.appendSlice(a, prefix);
+            try f.appendSlice(a, doc.text.items[line.start..first_visible]);
+            cursor = first_visible + 1;
+        } else {
+            try f.appendSlice(a, prefix);
+        }
 
         // Highlight the parts of matches on this row with reverse video. A
         // match may start on an earlier row or continue on a later one.
-        var cursor = line.start;
         var m = self.firstMatchEndingAfter(line.plain_start);
         while (m < self.matches.items.len and self.matches.items[m].start < line.plain_end) : (m += 1) {
             const range = self.matches.items[m];
@@ -468,8 +521,9 @@ const Pager = struct {
                 while (to > from and isSpace(doc.plain.items[to - 1])) to -= 1;
             }
             if (from >= to) continue;
-            const s = doc.plain_map.items[from];
+            const s = @max(doc.plain_map.items[from], cursor);
             const e = doc.plain_map.items[to - 1] + 1;
+            if (e <= s) continue;
             try f.appendSlice(a, doc.text.items[cursor..s]);
             try f.appendSlice(a, "\x1b[7m");
             try f.appendSlice(a, doc.text.items[s..e]);
@@ -552,11 +606,142 @@ const Pager = struct {
         return if (forward) anchor + 1 else anchor;
     }
 
+    fn setMessage(self: *Pager, comptime fmt: []const u8, args: anytype) void {
+        self.message = std.fmt.bufPrint(&self.message_buf, fmt, args) catch
+            self.message_buf[0..self.message_buf.len];
+    }
+
+    fn helpMaxTop(self: *const Pager) usize {
+        return (help_entries.len + 1) -| self.rows();
+    }
+
+    /// The last anchor of `kind` that starts at or above `line`.
+    fn anchorAtOrBefore(self: *const Pager, kind: Anchor.Kind, line: usize) ?usize {
+        var found: ?usize = null;
+        for (self.doc.anchors.items, self.doc.anchor_lines.items, 0..) |anchor, start, k| {
+            if (start > line) break;
+            if (anchor.kind == kind) found = k;
+        }
+        return found;
+    }
+
+    /// The article `o` opens and the marker shows: the one chosen with `]`
+    /// or `[`, else the first one whose first line is still on screen. Once
+    /// an article's first line scrolls off the top, the next one takes over.
+    /// Past the last article's first line, it stays on the last article.
+    fn currentArticle(self: *const Pager) ?usize {
+        if (self.selected) |k| return k;
+        for (self.doc.anchors.items, self.doc.anchor_lines.items, 0..) |anchor, start, k| {
+            if (anchor.kind == .article and start >= self.top) return k;
+        }
+        return self.anchorAtOrBefore(.article, self.top);
+    }
+
+    /// Move to the next or previous article or feed, `count` times.
+    fn jump(self: *Pager, kind: Anchor.Kind, forward: bool, count: usize) void {
+        const anchors = self.doc.anchors.items;
+        const lines = self.doc.anchor_lines.items;
+        for (0..count) |_| {
+            const ref = if (kind == .article) self.currentArticle() else self.anchorAtOrBefore(.feed, self.top);
+            var target: ?usize = null;
+            if (forward) {
+                const from = if (ref) |r| r + 1 else 0;
+                // With no reference, every anchor of this kind is below the
+                // top of the screen, so the first one is next.
+                for (anchors[from..], from..) |anchor, k| {
+                    if (anchor.kind == kind) {
+                        target = k;
+                        break;
+                    }
+                }
+            } else if (ref) |r| {
+                if (self.selected == null and lines[r] < self.top) {
+                    // Inside an article or feed: go back to its start first.
+                    target = r;
+                } else {
+                    var k = r;
+                    while (k > 0) {
+                        k -= 1;
+                        if (anchors[k].kind == kind) {
+                            target = k;
+                            break;
+                        }
+                    }
+                }
+            }
+            const k = target orelse {
+                self.message = if (kind == .article) "No more articles" else "No more feeds";
+                return;
+            };
+            self.top = @min(lines[k], self.maxTop());
+            self.selected = if (kind == .article) k else null;
+        }
+    }
+
+    /// Open the current article's link in the browser, without waiting for it.
+    fn openArticle(self: *Pager) void {
+        const k = self.currentArticle() orelse {
+            self.message = "No article to open";
+            return;
+        };
+        const link = self.doc.anchors.items[k].link orelse {
+            self.message = "This article has no link";
+            return;
+        };
+        // Feed content is untrusted: only hand web links to the opener, so a
+        // link can never be read as an option or a local file.
+        if (!std.mem.startsWith(u8, link, "https://") and !std.mem.startsWith(u8, link, "http://")) {
+            self.message = "Only web links can be opened";
+            return;
+        }
+        const opener = if (builtin.os.tag == .macos) "open" else "xdg-open";
+        // The shell starts the opener in the background and exits at once,
+        // so the pager neither blocks nor leaves a process behind.
+        var child = std.process.spawn(self.io, .{
+            .argv = &.{ "/bin/sh", "-c", "command -v \"$0\" >/dev/null || exit 127; \"$0\" \"$1\" >/dev/null 2>&1 &", opener, link },
+            .stdin = .ignore,
+            .stdout = .ignore,
+            .stderr = .ignore,
+        }) catch {
+            self.setMessage("Could not start {s}", .{opener});
+            return;
+        };
+        const term = child.wait(self.io) catch {
+            self.setMessage("Could not start {s}", .{opener});
+            return;
+        };
+        if (term != .exited or term.exited != 0) {
+            self.setMessage("Could not find {s} to open links", .{opener});
+            return;
+        }
+        self.setMessage("Opening {s}", .{link});
+    }
+
     /// Returns false when the pager should exit.
     fn handleKey(self: *Pager, key: Key) !bool {
         switch (self.mode) {
             .help => {
-                self.mode = .normal;
+                const max = self.helpMaxTop();
+                const page = self.rows();
+                const scroll: ?isize = if (max == 0) null else switch (key) {
+                    .down => 1,
+                    .up => -1,
+                    .page_down => @intCast(page),
+                    .page_up => -@as(isize, @intCast(page)),
+                    .char => |ch| switch (ch) {
+                        'j', '\r', '\n' => 1,
+                        'k' => -1,
+                        ' ', 'f' => @intCast(page),
+                        'b' => -@as(isize, @intCast(page)),
+                        else => null,
+                    },
+                    else => null,
+                };
+                if (scroll) |delta| {
+                    if (delta < 0) self.help_top -|= @intCast(-delta) else self.help_top = @min(self.help_top + @as(usize, @intCast(delta)), max);
+                } else {
+                    self.mode = .normal;
+                }
                 return true;
             },
             .search_forward, .search_backward => return self.handlePromptKey(key),
@@ -582,6 +767,11 @@ const Pager = struct {
 
         const n: isize = @intCast(count orelse 1);
         const lines: isize = @intCast(count orelse self.rows());
+        // Moving the view by any other means lets the marker follow the top.
+        const top_before = self.top;
+        defer if (self.top != top_before and !(key == .char and (key.char == ']' or key.char == '['))) {
+            self.selected = null;
+        };
         switch (key) {
             .down => self.scrollBy(n),
             .up => self.scrollBy(-n),
@@ -623,7 +813,13 @@ const Pager = struct {
                         if (self.message != null) break;
                     }
                 },
-                'h', 'H' => self.mode = .help,
+                ']', '[' => self.jump(.article, ch == ']', count orelse 1),
+                '}', '{' => self.jump(.feed, ch == '}', count orelse 1),
+                'o' => self.openArticle(),
+                'h', 'H' => {
+                    self.mode = .help;
+                    self.help_top = 0;
+                },
                 'r', 'R', 0x0c, 0x12 => {},
                 else => {},
             },
@@ -747,17 +943,17 @@ fn parseKey(buf: []const u8) ?struct { key: Key, len: usize } {
 /// Show the rendered document in the terminal until the user quits.
 /// Returns `error.NoTerminal` if there is no terminal to page in; the caller
 /// should then print the text directly.
-pub fn run(allocator: std.mem.Allocator, renderer: Renderer) !void {
+pub fn run(allocator: std.mem.Allocator, io: std.Io, renderer: Renderer) !void {
     if (!supported) return Error.NoTerminal;
     terminate_signal.store(0, .release);
-    try runInTerminal(allocator, renderer);
+    try runInTerminal(allocator, io, renderer);
     // The terminal is restored and the original handlers are back in place:
     // let a termination signal take its usual effect now.
     const sig = terminate_signal.swap(0, .acq_rel);
     if (sig != 0) _ = c.raise(@enumFromInt(sig));
 }
 
-fn runInTerminal(allocator: std.mem.Allocator, renderer: Renderer) !void {
+fn runInTerminal(allocator: std.mem.Allocator, io: std.Io, renderer: Renderer) !void {
     const tty = c.open("/dev/tty", .{ .ACCMODE = .RDWR, .CLOEXEC = true });
     if (tty < 0) return Error.NoTerminal;
     defer _ = c.close(tty);
@@ -798,6 +994,7 @@ fn runInTerminal(allocator: std.mem.Allocator, renderer: Renderer) !void {
 
     var pager: Pager = .{
         .allocator = allocator,
+        .io = io,
         .tty = tty,
         .renderer = renderer,
         .doc = Document.init(allocator),

@@ -83,6 +83,17 @@ pub fn writeJsonEscaped(buffer: *std.array_list.Managed(u8), str: []const u8) !v
     }
 }
 
+/// A place in the rendered output the pager can jump to.
+pub const PagerAnchor = struct {
+    /// Byte offset in the rendered output.
+    offset: usize,
+    kind: Kind,
+    /// The article's link, for opening it from the pager.
+    link: ?[]const u8 = null,
+
+    pub const Kind = enum { article, feed, other };
+};
+
 pub const Formatter = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -90,9 +101,9 @@ pub const Formatter = struct {
     display_config: types.DisplayConfig,
     buffer: ?*std.array_list.Managed(u8) = null,
     terminal_width: usize = 80,
-    /// When set, receives the buffer offset where each feed item starts, so
-    /// the pager can keep the reader on the same item after re-rendering.
-    item_anchors: ?*std.ArrayList(usize) = null,
+    /// When set, receives where each feed item starts, so the pager can jump
+    /// between items and keep the reader on the same one after re-rendering.
+    item_anchors: ?*std.ArrayList(PagerAnchor) = null,
     pager_stdin: ?std.Io.File = null,
     writer: ?std.Io.Writer = null,
 
@@ -400,7 +411,11 @@ pub const Formatter = struct {
 
     fn printFeedItemWithArena(self: *Formatter, item: types.RssItem, index: usize, arena: *std.heap.ArenaAllocator) void {
         if (self.item_anchors) |anchors| {
-            if (self.buffer) |buf| anchors.append(self.allocator, buf.items.len) catch {};
+            if (self.buffer) |buf| anchors.append(self.allocator, .{
+                .offset = buf.items.len,
+                .kind = .article,
+                .link = item.link,
+            }) catch {};
         }
 
         // Use the provided arena allocator (created and managed by printFeedItems)

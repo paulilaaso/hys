@@ -2,6 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const types = @import("types");
 const Formatter = @import("formatter").Formatter;
+const PagerAnchor = @import("formatter").PagerAnchor;
 const Config = @import("config");
 const pager = @import("pager");
 
@@ -136,7 +137,7 @@ pub const DisplayManager = struct {
     }
 
     /// Replay the recorded output at `width` columns, for the built-in pager.
-    fn renderForPager(ctx: *anyopaque, width: usize, text: *std.array_list.Managed(u8), anchors: *std.ArrayList(usize)) anyerror!void {
+    fn renderForPager(ctx: *anyopaque, width: usize, text: *std.array_list.Managed(u8), anchors: *std.ArrayList(PagerAnchor)) anyerror!void {
         const self: *DisplayManager = @ptrCast(@alignCast(ctx));
         const fmt = &self.formatter;
 
@@ -152,7 +153,13 @@ pub const DisplayManager = struct {
         fmt.item_anchors = anchors;
 
         for (self.render_ops.items) |op| {
-            try anchors.append(self.allocator, text.items.len);
+            try anchors.append(self.allocator, .{
+                .offset = text.items.len,
+                .kind = switch (op) {
+                    .group_header, .feed_header => .feed,
+                    else => .other,
+                },
+            });
             switch (op) {
                 .header => |title| fmt.printHeader(title),
                 .digest_header => |h| fmt.printHysDigestHeader(h.title, h.timestamp, h.days_ago),
@@ -312,7 +319,7 @@ pub const DisplayManager = struct {
                 if (!is_tty) return self.stdout.writeAll(buf.items);
                 // Anything already written to stdout must appear before the pager.
                 try self.stdout.flush();
-                pager.run(self.allocator, .{ .ctx = self, .renderFn = renderForPager }) catch |err| switch (err) {
+                pager.run(self.allocator, self.io, .{ .ctx = self, .renderFn = renderForPager }) catch |err| switch (err) {
                     error.NoTerminal => try self.stdout.writeAll(buf.items),
                     else => return err,
                 };
