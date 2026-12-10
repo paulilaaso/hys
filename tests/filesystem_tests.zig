@@ -236,6 +236,11 @@ test "loadSeenHashes resets corrupted file without crashing" {
         try file.writePositionalAll(io, "x", 0);
     }
 
+    // The corruption warning is expected here; keep it out of the test output.
+    const saved_log_level = std.testing.log_level;
+    std.testing.log_level = .err;
+    defer std.testing.log_level = saved_log_level;
+
     var hashes = try limiter.loadSeenHashes();
     defer hashes.deinit();
     try std.testing.expectEqual(@as(u32, 0), hashes.count());
