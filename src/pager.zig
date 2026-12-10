@@ -1008,8 +1008,11 @@ fn runInTerminal(allocator: std.mem.Allocator, io: std.Io, renderer: Renderer) !
     }
 
     // Alternate screen, and no autowrap: rows are already fitted to the width.
-    pager.write("\x1b[?1049h\x1b[?7l");
-    defer pager.write("\x1b[m\x1b[?7h\x1b[?25h\x1b[?1049l");
+    // Application cursor keys and keypad, as less sets them: some terminals,
+    // such as Apple Terminal, only turn the scroll wheel into arrow keys on
+    // the alternate screen in this mode.
+    pager.write("\x1b[?1049h\x1b[?7l\x1b[?1h\x1b=");
+    defer pager.write("\x1b[m\x1b[?1l\x1b>\x1b[?7h\x1b[?25h\x1b[?1049l");
 
     pager.querySize();
     try pager.doc.render(allocator, renderer, pager.width);
