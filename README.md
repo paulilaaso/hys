@@ -18,7 +18,7 @@ Hys is a fast, lightweight, and opinionated terminal RSS reader written in Zig t
 | :--- | :--- |
 | **Doomscroll-Free** | Designed as a "Daily Digest." Enforces a fetch limit to help you stay informed without the infinite scroll. |
 | **Blazing Fast** | Built with Zig. Starts in milliseconds and parses hundreds of items in seconds. |
-| **Open Links** | OSC 8 hyperlink support to open articles in your default browser from URLs and links. |
+| **Open Links** | Press `o` in the pager to open an article in your browser, or click links in terminals with OSC 8 support. |
 | **OPML Ready** | Import your existing subscriptions from any standard RSS reader or export your feeds effortlessly. |
 | **Multilingual Support** | Native support for Chinese, Japanese, Korean, Indic, Cyrillic etc. |
 | **Feed Groups** | Organize your feeds into groups (e.g. `tech`, `science`, `art`) and read them individually or all at once. |
@@ -155,7 +155,7 @@ hys https://example.com/rss.xml
 - Articles
   - `]` / `[`: Next / previous article
   - `}` / `{`: Next / previous feed
-  - `o`: Open the marked article in your browser. A `➤` before an article's number marks the current one: the article you jumped to, or the first one whose title is still on screen.
+  - `o`: Open the `➤` marked article in your browser.
 
 - Search
   - `/text`: Search forward
@@ -200,7 +200,7 @@ Hys creates a JSON configuration file at `~/.hys/config.json` on first run.
 }
 ```
 > [!NOTE]
-> Apple's default Terminal does not support OSC 8 hyperlinks. If you're using Apple Terminal, you need to set `truncateUrls` to `false` in your config. For a better experience, consider using a terminal that supports OSC 8 hyperlinks, such as **Ghostty**, **Wezterm**, **Kitty**, or **iTerm2**.
+> Apple's default Terminal does not support OSC 8 hyperlinks. If you're using Apple Terminal, press `o` in the pager to open articles, or set `truncateUrls` to `false` in your config to see full URLs. For a better experience, consider using a terminal that supports OSC 8 hyperlinks, such as **Ghostty**, **Wezterm**, **Kitty**, or **iTerm2**.
 
 ### Managing Feeds
 
