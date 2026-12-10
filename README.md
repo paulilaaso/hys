@@ -22,9 +22,9 @@ Hys is a fast, lightweight, and opinionated terminal RSS reader written in Zig t
 | **OPML Ready** | Import your existing subscriptions from any standard RSS reader or export your feeds effortlessly. |
 | **Multilingual Support** | Native support for Chinese, Japanese, Korean, Indic, Cyrillic etc. |
 | **Feed Groups** | Organize your feeds into groups (e.g. `tech`, `science`, `art`) and read them individually or all at once. |
-| **Pager TUI**| Automatically pipes into `less` for a distraction-free reading experience with intuitive vim-style keybindings. |
+| **Pager TUI**| Built-in pager for a distraction-free reading experience with `less`-style keybindings. Text reflows when you resize the terminal. |
 | **AI-Friendly**| Optional plain JSON output for seamless integration with AI agents and LLM workflows. |
-| **Search** | Find text in your feeds with the search functionality integrated into `less`. |
+| **Search** | Find text in your feeds from the pager, with matches highlighted. |
 | **Universal Feed Support**           | RSS 2.0 and Atom 1.0 with robust parsing, HTML entity decoding, and UTF-8 validation          |
 
 ---
@@ -137,33 +137,32 @@ hys https://example.com/rss.xml
 
 ### Navigation (Pager Mode)
 
-When Hys opens in your system pager (`less`), these keys are available:
-
 - Line-by-line
-  - `j` or `Down`: Scroll down one line
-  - `k` or `Up`: Scroll up one line
-  - `Enter`: Scroll down one line
-  - `y`: Scroll up one line
+  - `j`, `Down`, `Enter` or `e`: Scroll down one line
+  - `k`, `Up` or `y`: Scroll up one line
 
 - Paging
-  - `Space` or `f` or `PageDown`: Page down one screen
-  - `b` or `PageUp`: Page up one screen
+  - `Space`, `f` or `PageDown`: Page down one screen
+  - `b`, `PageUp` or `Esc` `v`: Page up one screen
   - `d`: Half-page down
   - `u`: Half-page up
+  - `z` / `w`: Page down / up; with a number, also set the page size (`5z`)
 
 - Jumps
-  - `g`: Jump to top
-  - `G`: Jump to bottom
+  - `g` or `Home`: Jump to top (`5g` jumps to line 5)
+  - `G` or `End`: Jump to bottom
 
 - Search
   - `/text`: Search forward
   - `?text`: Search backward
   - `n`: Next match
   - `N`: Previous match
+  - Searches ignore case unless the text has a capital letter. A space matches any whitespace, so phrases are found even when they wrap onto the next line.
 
 - Misc
-  - `h`: Show help for all less commands
-  - `q`: Exit back to terminal
+  - `h`: Show a summary of these keys
+  - `r` or `Ctrl-L`: Redraw the screen
+  - `q` or `ZZ`: Exit back to terminal
 
 ---
 

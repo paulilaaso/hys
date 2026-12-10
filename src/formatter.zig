@@ -90,6 +90,9 @@ pub const Formatter = struct {
     display_config: types.DisplayConfig,
     buffer: ?*std.array_list.Managed(u8) = null,
     terminal_width: usize = 80,
+    /// When set, receives the buffer offset where each feed item starts, so
+    /// the pager can keep the reader on the same item after re-rendering.
+    item_anchors: ?*std.ArrayList(usize) = null,
     pager_stdin: ?std.Io.File = null,
     writer: ?std.Io.Writer = null,
 
@@ -396,6 +399,10 @@ pub const Formatter = struct {
     }
 
     fn printFeedItemWithArena(self: *Formatter, item: types.RssItem, index: usize, arena: *std.heap.ArenaAllocator) void {
+        if (self.item_anchors) |anchors| {
+            if (self.buffer) |buf| anchors.append(self.allocator, buf.items.len) catch {};
+        }
+
         // Use the provided arena allocator (created and managed by printFeedItems)
         const temp_alloc = arena.allocator();
 

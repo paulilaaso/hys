@@ -67,9 +67,20 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const pager_mod = b.createModule(.{
+        .root_source_file = b.path("src/pager.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{
+            .{ .name = "formatter", .module = formatter_mod },
+        },
+    });
+
     const display_manager_mod = b.createModule(.{
         .root_source_file = b.path("src/display_manager.zig"),
         .imports = &.{
+            .{ .name = "pager", .module = pager_mod },
             .{ .name = "types", .module = types_mod },
             .{ .name = "formatter", .module = formatter_mod },
             .{ .name = "config", .module = config_mod },
@@ -285,6 +296,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_cli_tests.step);
     test_step.dependOn(&run_filesystem_tests.step);
     test_step.dependOn(&run_opml_tests.step);
+
+    const pager_tests = b.addTest(.{ .root_module = pager_mod });
+    test_step.dependOn(&b.addRunArtifact(pager_tests).step);
 
     // Individual test steps
     const cli_test_step = b.step("test-cli", "Run CLI parser tests");

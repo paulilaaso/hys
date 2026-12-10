@@ -542,8 +542,8 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
         if (all_cached_items.items.len > 0) {
             if (try tryHandleJsonOutput(allocator, cli, all_cached_items.items, &.{}, stdout)) return;
 
-            if (display_manager.output_buffer) |buf| {
-                buf.clearRetainingCapacity();
+            if (display_manager.output_buffer != null) {
+                display_manager.clearBuffer();
 
                 // Use the timestamp from the loaded state (or current time if not available)
                 const timestamp = if (digest_timestamp > 0) digest_timestamp else std.Io.Timestamp.now(io, .real).toSeconds();
@@ -655,8 +655,8 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
             if (try tryHandleJsonOutput(allocator, cli, cached_aggregation.items, &.{}, stdout)) return;
 
             // Display cached items
-            if (display_manager.output_buffer) |buf| {
-                buf.clearRetainingCapacity();
+            if (display_manager.output_buffer != null) {
+                display_manager.clearBuffer();
                     const timestamp = std.Io.Timestamp.now(io, .real).toSeconds();
 
                 var combined_title: []u8 = undefined;
@@ -727,8 +727,8 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
                 if (try tryHandleJsonOutput(allocator, cli, cached_items_for_mixing.items, &.{}, stdout)) return;
 
                 // Display cached items and return
-                if (display_manager.output_buffer) |buf| {
-                    buf.clearRetainingCapacity();
+                if (display_manager.output_buffer != null) {
+                    display_manager.clearBuffer();
                 const timestamp = std.Io.Timestamp.now(io, .real).toSeconds();
 
                 var combined_title: []u8 = undefined;
@@ -1110,8 +1110,8 @@ fn runApp(allocator: std.mem.Allocator, io: std.Io, environ_map: *std.process.En
         try display_manager.flush();
     } else {
         // Buffered fallback mode (if pager failed to spawn)
-        if (display_manager.output_buffer) |buf| {
-            buf.clearRetainingCapacity();
+        if (display_manager.output_buffer != null) {
+            display_manager.clearBuffer();
 
             // Only print header if not in preview mode (cmd_line_feeds.len == 0 means no preview)
             if (cmd_line_feeds.len == 0) {

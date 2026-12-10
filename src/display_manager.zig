@@ -3,6 +3,21 @@ const builtin = @import("builtin");
 const types = @import("types");
 const Formatter = @import("formatter").Formatter;
 const Config = @import("config");
+const pager = @import("pager");
+
+/// One call that wrote to the output buffer, kept so the built-in pager can
+/// render the same output again at a new terminal width.
+const RenderOp = union(enum) {
+    header: []const u8,
+    digest_header: struct { title: []const u8, timestamp: i64, days_ago: ?i32 },
+    info: []const u8,
+    err: []const u8,
+    success: []const u8,
+    warning: []const u8,
+    group_header: []const u8,
+    feed_header: struct { name: []const u8, indent: usize },
+    feed_items: []types.RssItem,
+};
 
 pub const DisplayManager = struct {
     allocator: std.mem.Allocator,
@@ -10,6 +25,9 @@ pub const DisplayManager = struct {
     output_buffer: ?*std.array_list.Managed(u8),
     use_pager_streaming: bool = false,
     pager_mode: bool = false,
+    /// Calls recorded since the buffer was last cleared, owned by `render_arena`.
+    render_ops: std.ArrayList(RenderOp) = .empty,
+    render_arena: std.heap.ArenaAllocator,
     stdout: *std.Io.Writer,
     io: std.Io,
     environ_map: *std.process.Environ.Map,
@@ -23,6 +41,8 @@ pub const DisplayManager = struct {
         dm.output_buffer = output_buffer;
         dm.use_pager_streaming = false;
         dm.pager_mode = config_display.pagerMode;
+        dm.render_ops = .empty;
+        dm.render_arena = std.heap.ArenaAllocator.init(allocator);
         dm.stdout = stdout;
         dm.io = io;
         dm.environ_map = environ_map;
@@ -33,6 +53,7 @@ pub const DisplayManager = struct {
     }
 
     pub fn deinit(self: *DisplayManager) void {
+        self.render_arena.deinit();
         if (self.output_buffer) |buf| {
             buf.deinit();
             self.allocator.destroy(buf);
@@ -40,43 +61,110 @@ pub const DisplayManager = struct {
     }
 
     pub fn printHeader(self: *DisplayManager, title: []const u8) void {
+        self.record(.{ .header = self.dupe(title) });
         self.formatter.printHeader(title);
     }
 
     pub fn printHysDigestHeader(self: *DisplayManager, group_name: []const u8, timestamp: i64, days_ago: ?i32) void {
+        self.record(.{ .digest_header = .{ .title = self.dupe(group_name), .timestamp = timestamp, .days_ago = days_ago } });
         self.formatter.printHysDigestHeader(group_name, timestamp, days_ago);
     }
 
     pub fn printInfo(self: *DisplayManager, msg: []const u8) void {
+        self.record(.{ .info = self.dupe(msg) });
         self.formatter.printInfo(msg);
     }
 
     pub fn printError(self: *DisplayManager, msg: []const u8) void {
+        self.record(.{ .err = self.dupe(msg) });
         self.formatter.printError(msg);
     }
 
     pub fn printSuccess(self: *DisplayManager, msg: []const u8) void {
+        self.record(.{ .success = self.dupe(msg) });
         self.formatter.printSuccess(msg);
     }
 
     pub fn printWarning(self: *DisplayManager, msg: []const u8) void {
+        self.record(.{ .warning = self.dupe(msg) });
         self.formatter.printWarning(msg);
     }
 
     pub fn printGroupHeader(self: *DisplayManager, name: []const u8) void {
+        self.record(.{ .group_header = self.dupe(name) });
         self.formatter.printGroupHeader(name);
     }
 
     pub fn printFeedHeader(self: *DisplayManager, name: []const u8) void {
-        self.formatter.printFeedHeader(name, 0);
+        self.printFeedHeaderIndented(name, 0);
     }
 
     pub fn printFeedHeaderIndented(self: *DisplayManager, name: []const u8, indent: usize) void {
+        self.record(.{ .feed_header = .{ .name = self.dupe(name), .indent = indent } });
         self.formatter.printFeedHeader(name, indent);
     }
 
     pub fn printFeedItems(self: *DisplayManager, items: []types.RssItem) void {
+        if (self.pager_mode) {
+            if (self.copyItems(items)) |copy| self.record(.{ .feed_items = copy });
+        }
         self.formatter.printFeedItems(items);
+    }
+
+    fn record(self: *DisplayManager, op: RenderOp) void {
+        if (!self.pager_mode) return;
+        self.render_ops.append(self.render_arena.allocator(), op) catch {};
+    }
+
+    fn dupe(self: *DisplayManager, text: []const u8) []const u8 {
+        if (!self.pager_mode) return text;
+        return self.render_arena.allocator().dupe(u8, text) catch text;
+    }
+
+    /// Deep-copy items: callers reuse and free their item lists before the
+    /// pager may need to render them again.
+    fn copyItems(self: *DisplayManager, items: []const types.RssItem) ?[]types.RssItem {
+        const a = self.render_arena.allocator();
+        const copy = a.alloc(types.RssItem, items.len) catch return null;
+        for (items, copy) |item, *dst| {
+            dst.* = item;
+            inline for (.{ "title", "description", "link", "pubDate", "guid", "feedName", "groupName", "groupDisplayName" }) |field| {
+                if (@field(item, field)) |text| @field(dst, field) = a.dupe(u8, text) catch return null;
+            }
+        }
+        return copy;
+    }
+
+    /// Replay the recorded output at `width` columns, for the built-in pager.
+    fn renderForPager(ctx: *anyopaque, width: usize, text: *std.array_list.Managed(u8), anchors: *std.ArrayList(usize)) anyerror!void {
+        const self: *DisplayManager = @ptrCast(@alignCast(ctx));
+        const fmt = &self.formatter;
+
+        const saved_buffer = fmt.buffer;
+        const saved_width = fmt.terminal_width;
+        defer {
+            fmt.buffer = saved_buffer;
+            fmt.terminal_width = saved_width;
+            fmt.item_anchors = null;
+        }
+        fmt.buffer = text;
+        fmt.terminal_width = width;
+        fmt.item_anchors = anchors;
+
+        for (self.render_ops.items) |op| {
+            try anchors.append(self.allocator, text.items.len);
+            switch (op) {
+                .header => |title| fmt.printHeader(title),
+                .digest_header => |h| fmt.printHysDigestHeader(h.title, h.timestamp, h.days_ago),
+                .info => |msg| fmt.printInfo(msg),
+                .err => |msg| fmt.printError(msg),
+                .success => |msg| fmt.printSuccess(msg),
+                .warning => |msg| fmt.printWarning(msg),
+                .group_header => |name| fmt.printGroupHeader(name),
+                .feed_header => |h| fmt.printFeedHeader(h.name, h.indent),
+                .feed_items => |items| fmt.printFeedItems(items),
+            }
+        }
     }
 
     pub fn flush(self: *DisplayManager) !void {
@@ -207,13 +295,27 @@ pub const DisplayManager = struct {
         }
     }
 
+    /// Show the buffered output in a pager: the built-in one on POSIX systems,
+    /// `less` elsewhere. Prints directly when pager mode is off.
     pub fn pipeToLess(self: *DisplayManager) !void {
-        // For buffered mode (fallback), pipe the buffer to less
         if (self.output_buffer) |buf| {
             // If pager mode is disabled, just print directly to stdout
             if (!self.pager_mode) {
                 try self.stdout.writeAll(buf.items);
                 buf.clearRetainingCapacity();
+                return;
+            }
+
+            if (pager.supported) {
+                defer self.clearBuffer();
+                const is_tty = std.Io.File.stdout().isTty(self.io) catch false;
+                if (!is_tty) return self.stdout.writeAll(buf.items);
+                // Anything already written to stdout must appear before the pager.
+                try self.stdout.flush();
+                pager.run(self.allocator, .{ .ctx = self, .renderFn = renderForPager }) catch |err| switch (err) {
+                    error.NoTerminal => try self.stdout.writeAll(buf.items),
+                    else => return err,
+                };
                 return;
             }
 
@@ -282,6 +384,8 @@ pub const DisplayManager = struct {
         if (self.output_buffer) |buf| {
             buf.clearRetainingCapacity();
         }
+        self.render_ops = .empty;
+        _ = self.render_arena.reset(.retain_capacity);
     }
 
     pub fn getBufferItems(self: *DisplayManager) ?[]const u8 {
